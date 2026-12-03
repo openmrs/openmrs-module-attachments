@@ -102,7 +102,8 @@
 		<property>${project.parent.artifactId}.allowedFileExtensions</property>
 		<defaultValue/>
 		<description>
-			Comma-separated list of case-insensitive file extensions that are allowed to be uploaded.
+			Comma-separated allowlist of case-insensitive file extensions that are allowed to be uploaded.
+			An empty list prevents uploads.
 		</description>
 	</globalProperty>
 

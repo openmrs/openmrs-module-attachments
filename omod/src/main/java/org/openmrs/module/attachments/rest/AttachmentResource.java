@@ -10,9 +10,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
-import javax.activation.MimetypesFileTypeMap;
 import javax.imageio.ImageIO;
 
 import io.swagger.models.Model;
@@ -20,13 +18,8 @@ import io.swagger.models.ModelImpl;
 import io.swagger.models.properties.DateProperty;
 import io.swagger.models.properties.StringProperty;
 import org.apache.commons.codec.binary.Base64;
-import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.tika.Tika;
-import org.apache.tika.mime.MimeType;
-import org.apache.tika.mime.MimeTypeException;
-import org.apache.tika.mime.MimeTypes;
 import org.openmrs.Encounter;
 import org.openmrs.Obs;
 import org.openmrs.Patient;
@@ -41,6 +34,8 @@ import org.openmrs.module.attachments.AttachmentsService;
 import org.openmrs.module.attachments.ComplexObsSaver;
 import org.openmrs.module.attachments.obs.Attachment;
 import org.openmrs.module.attachments.obs.ValueComplex;
+import org.openmrs.module.attachments.validation.FileValidationService;
+import org.openmrs.module.attachments.validation.FileValidationService.ValidatedFile;
 import org.openmrs.module.webservices.docs.swagger.core.property.EnumProperty;
 import org.openmrs.module.webservices.rest.web.ConversionUtil;
 import org.openmrs.module.webservices.rest.web.RequestContext;
@@ -128,21 +123,10 @@ public class AttachmentResource extends DataDelegatingCrudResource<Attachment> i
 		if (base64Content != null) {
 			file = new Base64MultipartFile(base64Content, file.getName(), file.getOriginalFilename());
 		}
-		// Verify File Size
-		if (ctx.getMaxUploadFileSize() * 1024 * 1024 < (double) file.getSize()) {
-			throw new IllegalRequestException("The file exceeds the maximum size");
-		}
-
-		// Verify file extension
-		String fileName = file.getOriginalFilename();
-		int idx = fileName.lastIndexOf(".");
-		String fileExtension = idx > 0 && idx < fileName.length() - 1 ? fileName.substring(idx + 1) : "";
-
-		String[] allowedExtensions = ctx.getAllowedFileExtensions();
-		if (allowedExtensions != null && allowedExtensions.length > 0 && Arrays.stream(allowedExtensions)
-				.filter(s -> s != null && !s.isEmpty()).noneMatch(fileExtension::equalsIgnoreCase)) {
-			throw new IllegalRequestException("The extension " + fileExtension + " is not valid");
-		}
+		FileValidationService fileValidationService = Context.getRegisteredComponent(
+				AttachmentsConstants.COMPONENT_FILE_VALIDATION_SERVICE, FileValidationService.class);
+		ValidatedFile validatedFile = fileValidationService.validate(file);
+		String fileName = validatedFile.getOriginalFilename();
 
 		// Verify file name
 		String[] deniedFileNames = ctx.getDeniedFileNames();
@@ -167,29 +151,8 @@ public class AttachmentResource extends DataDelegatingCrudResource<Attachment> i
 			}
 		}
 
-		// Verify Content Type
-		if (allowedExtensions != null && allowedExtensions.length > 0) {
-			Tika tika = new Tika();
-			String fileType = tika.detect(file.getInputStream());
-			try {
-				MimeType mimeType = MimeTypes.getDefaultMimeTypes().forName(fileType);
-
-				List<String> mimeTypeExtensions = mimeType.getExtensions().stream()
-						.map(extension -> extension.replace(".", "")).collect(Collectors.toList());
-
-				if (!CollectionUtils.containsAny(mimeTypeExtensions, Arrays.asList(allowedExtensions))) {
-					throw new IllegalRequestException("The file content type " + fileType + " is not allowed");
-				}
-			} catch (MimeTypeException ex) {
-				throw new APIException("Failed to detect the file content type", ex);
-			}
-		}
-
 		// Verify the file contents
-		// Just in case the magic bytes are manipulated, we are using the submitted file
-		// extension to get the mime type
-		String mimeType = new MimetypesFileTypeMap().getContentType(fileName);
-		if (mimeType.startsWith("image/") && !isValidImage(file.getInputStream())) {
+		if (validatedFile.getDetectedMimeType().startsWith("image/") && !isValidImage(file.getInputStream())) {
 			throw new IllegalRequestException("The file has invalid content");
 		}
 
@@ -203,12 +166,12 @@ public class AttachmentResource extends DataDelegatingCrudResource<Attachment> i
 
 		// Save Obs
 		Obs obs;
-		switch (getContentFamily(file.getContentType())) {
+		switch (getContentFamily(validatedFile.getDetectedMimeType())) {
 			case IMAGE :
 				obs = Context
 						.getRegisteredComponent(AttachmentsConstants.COMPONENT_COMPLEXOBS_SAVER, ComplexObsSaver.class)
 						.saveImageAttachment(visit, patient, encounter, fileCaption, file, instructions,
-								formFieldNamespace, formFieldPath);
+								formFieldNamespace, formFieldPath, fileName, validatedFile.getDetectedMimeType());
 				break;
 
 			case OTHER :
@@ -216,7 +179,7 @@ public class AttachmentResource extends DataDelegatingCrudResource<Attachment> i
 				obs = Context
 						.getRegisteredComponent(AttachmentsConstants.COMPONENT_COMPLEXOBS_SAVER, ComplexObsSaver.class)
 						.saveOtherAttachment(visit, patient, encounter, fileCaption, file, instructions,
-								formFieldNamespace, formFieldPath);
+								formFieldNamespace, formFieldPath, fileName, validatedFile.getDetectedMimeType());
 				break;
 		}
 

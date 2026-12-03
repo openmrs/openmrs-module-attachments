@@ -51,6 +51,8 @@ public class AttachmentsConstants {
 
 	public static final String COMPONENT_COMPLEXVIEW_HELPER = MODULE_ARTIFACT_ID + ".ComplexViewHelper";
 
+	public static final String COMPONENT_FILE_VALIDATION_SERVICE = MODULE_ARTIFACT_ID + ".FileValidationService";
+
 	/*
 	 * Concepts (also used in global prop. in config.xml)
 	 */
