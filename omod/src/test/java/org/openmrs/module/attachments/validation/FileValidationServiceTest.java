@@ -1,6 +1,7 @@
 package org.openmrs.module.attachments.validation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -48,6 +49,31 @@ public class FileValidationServiceTest {
 	public void validate_shouldRejectExtensionAndContentMismatch() throws Exception {
 		context.allowedExtensions = new String[]{"jpg"};
 		validationService.validate(multipartFile("report.jpg", PDF_CONTENT));
+	}
+
+	@Test
+	public void isMimeTypeCompatibleWithExtension_shouldAcceptCsvFromTikaRegistry() {
+		assertTrue(validationService.isMimeTypeCompatibleWithExtension("text/csv", "csv"));
+	}
+
+	@Test
+	public void isMimeTypeCompatibleWithExtension_shouldAcceptDocxFromTikaRegistry() {
+		assertTrue(validationService.isMimeTypeCompatibleWithExtension(
+				"application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"));
+	}
+
+	@Test
+	public void isMimeTypeCompatibleWithExtension_shouldKeepLegacyRegisteredExtensions() {
+		assertTrue(validationService.isMimeTypeCompatibleWithExtension("application/octet-stream", "dat"));
+	}
+
+	@Test
+	public void validate_shouldAcceptAllowedCsvUsingTikaDetection() throws Exception {
+		context.allowedExtensions = new String[]{"csv"};
+		ValidatedFile result = validationService
+				.validate(multipartFile("report.csv", "name,age\nAlice,30\n".getBytes()));
+
+		assertEquals("csv", result.getExtension());
 	}
 
 	@Test(expected = IllegalRequestException.class)

@@ -5,11 +5,15 @@ import java.io.InputStream;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
 import java.util.Locale;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.apache.tika.Tika;
+import org.apache.tika.mime.MimeType;
+import org.apache.tika.mime.MimeTypeException;
+import org.apache.tika.mime.MimeTypes;
 import org.openmrs.api.APIException;
 import org.openmrs.module.attachments.AttachmentsConstants;
 import org.openmrs.module.attachments.AttachmentsContext;
@@ -52,18 +56,34 @@ public class FileValidationService {
 
 		final String detectedMimeType;
 		try (InputStream inputStream = file.getInputStream()) {
-			detectedMimeType = new Tika().detect(inputStream);
+			detectedMimeType = new Tika().detect(inputStream, originalFilename);
 		} catch (IOException e) {
 			log.error("Unable to inspect uploaded attachment content.", e);
 			throw new APIException("Unable to inspect the uploaded attachment content.", e);
 		}
 
-		if (!AttachmentsContext.isMimeTypeCompatibleWithExtension(detectedMimeType, extension)) {
+		if (!isMimeTypeCompatibleWithExtension(detectedMimeType, extension)) {
 			throw new IllegalRequestException("The detected content type " + detectedMimeType
 					+ " is not compatible with the ." + extension + " extension.");
 		}
 
 		return new ValidatedFile(originalFilename, extension, detectedMimeType, file.getSize());
+	}
+
+	boolean isMimeTypeCompatibleWithExtension(String mimeType, String extension) {
+		try {
+			MimeType detectedType = MimeTypes.getDefaultMimeTypes().forName(mimeType);
+			List<String> registeredExtensions = detectedType.getExtensions();
+			for (String registeredExtension : registeredExtensions) {
+				if (extension.equals(normalizeExtension(registeredExtension))) {
+					return true;
+				}
+			}
+			return AttachmentsContext.isMimeTypeCompatibleWithExtension(mimeType, extension);
+		} catch (MimeTypeException e) {
+			log.error("Unable to resolve detected attachment MIME type: " + mimeType, e);
+			throw new APIException("Unable to resolve the detected attachment MIME type.", e);
+		}
 	}
 
 	private void validateExtension(String extension) {
