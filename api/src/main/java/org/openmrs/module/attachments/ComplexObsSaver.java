@@ -62,6 +62,13 @@ public class ComplexObsSaver {
 	public Obs saveImageAttachment(Visit visit, Person person, Encounter encounter, String fileCaption,
 			MultipartFile multipartFile, String instructions, String formFieldNamespace, String formFieldPath)
 			throws IOException {
+		return saveImageAttachment(visit, person, encounter, fileCaption, multipartFile, instructions,
+				formFieldNamespace, formFieldPath, multipartFile.getOriginalFilename(), multipartFile.getContentType());
+	}
+
+	public Obs saveImageAttachment(Visit visit, Person person, Encounter encounter, String fileCaption,
+			MultipartFile multipartFile, String instructions, String formFieldNamespace, String formFieldPath,
+			String originalFilename, String mimeType) throws IOException {
 
 		ConceptComplex conceptComplex = context.getConceptComplex(ContentFamily.IMAGE);
 		Obs obs = prepareComplexObs(visit, person, encounter, fileCaption, formFieldNamespace, formFieldPath,
@@ -74,9 +81,9 @@ public class ComplexObsSaver {
 			image = Thumbnails.of(ImageIO.read(multipartFile.getInputStream())).scale(compressionRatio)
 					.asBufferedImage();
 		}
-		obs.setComplexData(complexDataHelper.build(instructions,
-				replacePipeCharactersInFilenameWithUnderscores(multipartFile.getOriginalFilename()), image,
-				multipartFile.getContentType()).asComplexData());
+		obs.setComplexData(complexDataHelper
+				.build(instructions, replacePipeCharactersInFilenameWithUnderscores(originalFilename), image, mimeType)
+				.asComplexData());
 		obs = context.getObsService().saveObs(obs, getClass().toString());
 		return obs;
 	}
@@ -84,13 +91,20 @@ public class ComplexObsSaver {
 	public Obs saveOtherAttachment(Visit visit, Person person, Encounter encounter, String fileCaption,
 			MultipartFile multipartFile, String instructions, String formFieldNamespace, String formFieldPath)
 			throws IOException {
+		return saveOtherAttachment(visit, person, encounter, fileCaption, multipartFile, instructions,
+				formFieldNamespace, formFieldPath, multipartFile.getOriginalFilename(), multipartFile.getContentType());
+	}
+
+	public Obs saveOtherAttachment(Visit visit, Person person, Encounter encounter, String fileCaption,
+			MultipartFile multipartFile, String instructions, String formFieldNamespace, String formFieldPath,
+			String originalFilename, String mimeType) throws IOException {
 		ConceptComplex conceptComplex = context.getConceptComplex(ContentFamily.OTHER);
 		Obs obs = prepareComplexObs(visit, person, encounter, fileCaption, formFieldNamespace, formFieldPath,
 				conceptComplex);
 
-		obs.setComplexData(complexDataHelper.build(instructions,
-				replacePipeCharactersInFilenameWithUnderscores(multipartFile.getOriginalFilename()),
-				multipartFile.getBytes(), multipartFile.getContentType()).asComplexData());
+		obs.setComplexData(
+				complexDataHelper.build(instructions, replacePipeCharactersInFilenameWithUnderscores(originalFilename),
+						multipartFile.getBytes(), mimeType).asComplexData());
 		obs = context.getObsService().saveObs(obs, getClass().toString());
 		return obs;
 	}

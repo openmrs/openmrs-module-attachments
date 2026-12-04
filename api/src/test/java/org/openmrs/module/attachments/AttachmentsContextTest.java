@@ -1,6 +1,7 @@
 package org.openmrs.module.attachments;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -66,5 +67,11 @@ public class AttachmentsContextTest {
 		assertEquals(2, list.size());
 		assertEquals(IMAGE_UUID, list.get(0));
 		assertEquals(OTHER_UUID, list.get(1));
+	}
+
+	@Test
+	public void getExtension_shouldRetainAllExtensionsForDuplicateMimeTypes() {
+		assertEquals("aiff", AttachmentsContext.getExtension("audio/aiff"));
+		assertTrue(AttachmentsContext.isMimeTypeCompatibleWithExtension("audio/aiff", "aifc"));
 	}
 }

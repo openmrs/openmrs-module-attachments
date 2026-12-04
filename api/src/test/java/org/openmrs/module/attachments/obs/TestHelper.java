@@ -110,6 +110,8 @@ public class TestHelper {
 		context.getAdministrationService()
 				.saveGlobalProperty(new GlobalProperty(AttachmentsConstants.GP_MAX_UPLOAD_FILE_SIZE, "5.0"));
 		context.getAdministrationService()
+				.saveGlobalProperty(new GlobalProperty(AttachmentsConstants.GP_ALLOWED_FILE_EXTENSIONS, "dat,png"));
+		context.getAdministrationService()
 				.saveGlobalProperty(new GlobalProperty(AttachmentsConstants.GP_ALLOW_NO_CAPTION, "false"));
 		context.getAdministrationService()
 				.saveGlobalProperty(new GlobalProperty(AttachmentsConstants.GP_WEBCAM_ALLOWED, "true"));
